@@ -18,6 +18,8 @@ from password_checker import (
     run_check,
     log_check,
     read_audit_log,
+    is_valid_account_name,
+    find_planted_lines,
     load_credentials,
     load_breached,
     write_report,
@@ -39,14 +41,14 @@ def print_test_summary(all_tests_passed):
     """Prints the test summary. Takes all_tests_passed: bool. Returns None."""
     if all_tests_passed:
         print('-' * 50)
-        print('All 32 tests passed')
+        print('All 36 tests passed')
     else:
         print('-' * 50)
         print('FAIL: One or more tests failed.')
 
 
 def run_tests():
-    """Runs thirty-two password-checker assertions. Takes no parameters. Returns None."""
+    """Run the password-checker assertions."""
     try:
         # Each assertion checks one expected result before its PASS message is printed.
         # policy: expected value and required setting
@@ -226,6 +228,24 @@ def run_tests():
             if credential["account"] != "SSH Server"
         )
         print('PASS: audit log contains no credential passwords except the SSH username')
+
+        assert len(credentials) == 5 and all(
+            is_valid_account_name(credential["account"]) for credential in credentials
+        )
+        print('PASS: is_valid_account_name accepted all five account names')
+
+        assert not any(
+            is_valid_account_name(name)
+            for name in ("GitHub [invalid account name]", "a" * 31)
+        )
+        print('PASS: is_valid_account_name refused a planted name and a 31-letter name')
+
+        assert find_planted_lines(TEST_DIR / "credentials.txt") == []
+        print('PASS: find_planted_lines found no planted lines in credentials.txt')
+
+        found = find_planted_lines(TEST_DIR / "attack_credentials.txt")
+        assert len(found) == 1 and found[0]["line"] == 6
+        print('PASS: find_planted_lines found the planted line in attack_credentials.txt')
     except AssertionError:
         # Show a summary before raising the error so a failed test is obvious.
         print_test_summary(False)

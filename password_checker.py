@@ -66,6 +66,28 @@ def load_breached(filepath):
     return known_breached
 
 
+def is_valid_account_name(name):
+    """Return whether name is a plain account name of at most 30 characters."""
+    return isinstance(name, str) and len(name) <= 30 and all(
+        character.isalnum() or character in " -" for character in name
+    )
+
+
+def find_planted_lines(filepath):
+    """Return invalid account names with their one-based file line numbers."""
+    planted_lines = []
+    with open(filepath, "r", encoding="utf-8") as f:
+        for line_number, line in enumerate(f, start=1):
+            if not line.strip():
+                continue
+
+            account = line.rstrip("\n").split(",", 1)[0]
+            if not is_valid_account_name(account):
+                planted_lines.append({"line": line_number, "account": account})
+
+    return planted_lines
+
+
 def load_credentials(filepath):
     """Read the credentials file. Returns a list of credential dictionaries."""
     # Skip blank lines, then split each comma-separated record into named fields.
@@ -462,3 +484,10 @@ if __name__ == '__main__':
         json.dump(all_checks, f, indent=2)
 
     print(f'Audit log entries: {len(read_audit_log(AUDIT_LOG))}')
+
+    suspicious = {
+        filename: find_planted_lines(base_dir / filename)
+        for filename in ("credentials.txt", "attack_credentials.txt")
+    }
+    with open("suspicious_lines.json", "w", encoding="utf-8") as f:
+        json.dump(suspicious, f, indent=2)

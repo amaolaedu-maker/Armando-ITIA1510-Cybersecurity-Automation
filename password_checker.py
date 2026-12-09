@@ -73,6 +73,31 @@ def is_valid_account_name(name):
     )
 
 
+def measure_validator(filepath):
+    """Measure how many account names in a file the validator blocks."""
+    tested = 0
+    blocked = 0
+    got_through = []
+    with open(filepath, "r", encoding="utf-8") as f:
+        for line in f:
+            if not line.strip():
+                continue
+
+            name = line.rstrip("\n")
+            tested += 1
+            if is_valid_account_name(name):
+                got_through.append(name)
+            else:
+                blocked += 1
+
+    return {
+        "tested": tested,
+        "blocked": blocked,
+        "percent_blocked": round(100 * blocked / tested) if tested else 0,
+        "got_through": got_through,
+    }
+
+
 def find_planted_lines(filepath):
     """Return invalid account names with their one-based file line numbers."""
     planted_lines = []
@@ -491,3 +516,7 @@ if __name__ == '__main__':
     }
     with open("suspicious_lines.json", "w", encoding="utf-8") as f:
         json.dump(suspicious, f, indent=2)
+
+    defense_report = measure_validator("attacks.txt")
+    with open("defense_report.json", "w", encoding="utf-8") as f:
+        json.dump(defense_report, f, indent=2)

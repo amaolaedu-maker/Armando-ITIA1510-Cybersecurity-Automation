@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import password_checker
 
@@ -19,6 +20,7 @@ from password_checker import (
     log_check,
     read_audit_log,
     is_valid_account_name,
+    measure_validator,
     find_planted_lines,
     load_credentials,
     load_breached,
@@ -41,7 +43,7 @@ def print_test_summary(all_tests_passed):
     """Prints the test summary. Takes all_tests_passed: bool. Returns None."""
     if all_tests_passed:
         print('-' * 50)
-        print('All 36 tests passed')
+        print('All 39 tests passed')
     else:
         print('-' * 50)
         print('FAIL: One or more tests failed.')
@@ -246,6 +248,22 @@ def run_tests():
         found = find_planted_lines(TEST_DIR / "attack_credentials.txt")
         assert len(found) == 1 and found[0]["line"] == 6
         print('PASS: find_planted_lines found the planted line in attack_credentials.txt')
+
+        with TemporaryDirectory() as directory:
+            attacks_file = Path(directory) / 'test_attacks.txt'
+            attacks_file.write_text(
+                'GitHub [invalid]\n\nGitHub-Work\nGitHub!\n', encoding='utf-8'
+            )
+            report = measure_validator(attacks_file)
+
+        assert report['tested'] == 3 and report['blocked'] == 2
+        print('PASS: measure_validator skipped the blank line and blocked 2 of 3 names')
+
+        assert report['percent_blocked'] == 67
+        print('PASS: measure_validator rounded 2 of 3 to 67 percent')
+
+        assert report['got_through'] == ['GitHub-Work']
+        print('PASS: measure_validator returned exactly the accepted name')
     except AssertionError:
         # Show a summary before raising the error so a failed test is obvious.
         print_test_summary(False)
